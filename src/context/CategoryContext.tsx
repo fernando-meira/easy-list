@@ -387,11 +387,16 @@ function CategoriesContextProvider({ children }: CategoryProviderProps) {
     }
   }, []);
 
+  // GET /api/categories cria a categoria padrão "Supermercado" para usuários novos.
+  // A resposta NÃO é aplicada no estado: ela contém só as categorias próprias, então
+  // sobrescreveria o estado montado pelos listeners e apagaria as listas compartilhadas.
   useEffect(() => {
-    if (sessionStatus === AuthStatusEnum.authenticated) {
-      void fetchCategories();
-    }
-  }, [sessionStatus, fetchCategories]);
+    if (sessionStatus !== AuthStatusEnum.authenticated) return;
+
+    fetch('/api/categories').catch((err) => {
+      console.error('Failed to ensure default category:', err);
+    });
+  }, [sessionStatus]);
 
   const filterCategory = useCallback(
     (categoryId: string) => {
@@ -411,12 +416,13 @@ function CategoriesContextProvider({ children }: CategoryProviderProps) {
     }
   }, [categories, filterCategory, filteredCategory]);
 
+  // Fallback sem tempo real: carrega via HTTP (somente categorias próprias).
   useEffect(() => {
-    if (isError) {
-      setIsLoadingCategories(false);
-      setErrorCategories('Falha ao conectar em tempo real');
-    }
-  }, [isError]);
+    if (!isError) return;
+
+    setErrorCategories('Falha ao conectar em tempo real');
+    void fetchCategories();
+  }, [isError, fetchCategories]);
 
   useEffect(() => {
     if (
