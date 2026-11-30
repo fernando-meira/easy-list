@@ -63,6 +63,7 @@ function CategoriesContextProvider({ children }: CategoryProviderProps) {
   const { status: sessionStatus } = useSession();
   const { isReady, isError } = useFirebaseAuth();
 
+  const [isListenerError, setIsListenerError] = useState(false);
   const [categories, setCategories] = useState<CategoryProps[]>([]);
   const [errorCategories, setErrorCategories] = useState<string | null>(null);
   const [isLoadingCategories, setIsLoadingCategories] = useState<boolean>(true);
@@ -184,6 +185,7 @@ function CategoriesContextProvider({ children }: CategoryProviderProps) {
       (error) => {
         console.error('Categories listener error:', error);
         setErrorCategories(error.message);
+        setIsListenerError(true);
       }
     );
     unsubscribers.push(unsubCategories);
@@ -215,6 +217,7 @@ function CategoriesContextProvider({ children }: CategoryProviderProps) {
       (error) => {
         console.error('Products listener error:', error);
         setErrorCategories(error.message);
+        setIsListenerError(true);
       }
     );
     unsubscribers.push(unsubProducts);
@@ -416,13 +419,15 @@ function CategoriesContextProvider({ children }: CategoryProviderProps) {
     }
   }, [categories, filterCategory, filteredCategory]);
 
+  const isRealtimeUnavailable = isError || isListenerError;
+
   // Fallback sem tempo real: carrega via HTTP (somente categorias próprias).
   useEffect(() => {
-    if (!isError) return;
+    if (!isRealtimeUnavailable) return;
 
     setErrorCategories('Falha ao conectar em tempo real');
     void fetchCategories();
-  }, [isError, fetchCategories]);
+  }, [fetchCategories, isRealtimeUnavailable]);
 
   useEffect(() => {
     if (

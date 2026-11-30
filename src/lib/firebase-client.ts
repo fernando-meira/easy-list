@@ -8,6 +8,10 @@ const clientConfig = {
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
 };
 
+// NEXT_PUBLIC_* é embutido no bundle durante o build: se faltar na Vercel, o SDK
+// conecta em `projects/undefined` e os listeners nunca respondem.
+export const hasClientConfig = Boolean(clientConfig.apiKey && clientConfig.projectId);
+
 let emulatorsConnected = false;
 
 // Lazy initialization — avoids running initializeApp during SSR/prerendering

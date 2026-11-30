@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import { signInWithCustomToken } from 'firebase/auth';
 
 import { AuthStatusEnum } from '@/types/enums';
-import { getClientAuth } from '@/lib/firebase-client';
+import { getClientAuth, hasClientConfig } from '@/lib/firebase-client';
 
 export function useFirebaseAuth() {
   const { status: sessionStatus } = useSession();
@@ -18,6 +18,15 @@ export function useFirebaseAuth() {
     let cancelled = false;
 
     async function authenticate() {
+      if (!hasClientConfig) {
+        console.error(
+          'Firebase client sem configuração: defina NEXT_PUBLIC_FIREBASE_API_KEY e ' +
+          'NEXT_PUBLIC_FIREBASE_PROJECT_ID no ambiente e gere um novo build.'
+        );
+        if (!cancelled) setIsError(true);
+        return;
+      }
+
       try {
         const response = await fetch('/api/auth/firebase-token');
 
