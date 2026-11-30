@@ -4,7 +4,7 @@ import { useSession } from 'next-auth/react';
 
 import { PagesEnum, AuthStatusEnum } from '@/types/enums';
 
-export function useAuth(requireAuth = true) {
+export function useAuth(requireAuth = true, redirectTo: string = PagesEnum.home) {
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -26,11 +26,17 @@ export function useAuth(requireAuth = true) {
     if (status === AuthStatusEnum.authenticated && !requireAuth && !isRedirectingRef.current) {
       isRedirectingRef.current = true;
 
-      router.push(PagesEnum.home);
+      router.push(redirectTo);
 
       return;
     }
-  }, [session, status, requireAuth, router]);
+  }, [
+    router,
+    status,
+    session,
+    redirectTo,
+    requireAuth,
+  ]);
 
   useEffect(() => {
     return () => {

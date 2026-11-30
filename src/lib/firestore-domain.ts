@@ -129,6 +129,24 @@ async function getAccessibleProductDoc(productId: string, userId: string) {
   return productDoc;
 }
 
+const FIRESTORE_IN_LIMIT = 30;
+
+async function getProductDocsByCategoryIds(categoryIds: string[]) {
+  const chunks: string[][] = [];
+
+  for (let index = 0; index < categoryIds.length; index += FIRESTORE_IN_LIMIT) {
+    chunks.push(categoryIds.slice(index, index + FIRESTORE_IN_LIMIT));
+  }
+
+  const snapshots = await Promise.all(
+    chunks.map((ids) => productsCollection.where('categoryId', 'in', ids).get())
+  );
+
+  return snapshots.flatMap((snapshot) => snapshot.docs);
+}
+
+// Inclui as listas compartilhadas com o usuário (isShared: true) para que o
+// carregamento via HTTP não dependa dos listeners em tempo real para exibi-las.
 export async function getCategoriesWithProducts(userId: string) {
   let categoriesSnapshot = await categoriesCollection.where('userId', '==', userId).get();
 
@@ -137,11 +155,28 @@ export async function getCategoriesWithProducts(userId: string) {
     categoriesSnapshot = await categoriesCollection.where('userId', '==', userId).get();
   }
 
-  const categories = categoriesSnapshot.docs.map(categoryFromDoc);
-  const productsSnapshot = await productsCollection.where('userId', '==', userId).get();
+  const sharedCategoriesSnapshot = await categoriesCollection
+    .where('sharedWith', 'array-contains', userId)
+    .get();
+
+  const ownedCategories = categoriesSnapshot.docs.map((categoryDoc) => ({
+    ...categoryFromDoc(categoryDoc),
+    isShared: false,
+  }));
+
+  const sharedCategories = sharedCategoriesSnapshot.docs
+    .filter((categoryDoc) => categoryDoc.data().userId !== userId)
+    .map((categoryDoc) => ({ ...categoryFromDoc(categoryDoc), isShared: true }));
+
+  const categories = [...ownedCategories, ...sharedCategories];
   const productsByCategory = new Map<string, ProductProps[]>();
 
-  for (const productDoc of productsSnapshot.docs) {
+  const [productsSnapshot, sharedProductDocs] = await Promise.all([
+    productsCollection.where('userId', '==', userId).get(),
+    getProductDocsByCategoryIds(sharedCategories.map((category) => category._id)),
+  ]);
+
+  for (const productDoc of [...productsSnapshot.docs, ...sharedProductDocs]) {
     const productData = productDoc.data();
     const category = categories.find((item) => item._id === productData.categoryId);
 

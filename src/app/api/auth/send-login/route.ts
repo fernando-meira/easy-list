@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Resend } from 'resend';
 import { NextResponse } from 'next/server';
 
+import { getSafeCallbackUrl } from '@/lib/redirect';
 import {
   getAppBaseUrl,
   logEmailError,
@@ -21,6 +22,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Schema de validação para o request
 const sendLoginSchema = z.object({
+  callbackUrl: z.string().optional(),
   email: z.string().email('Email inválido'),
 });
 
@@ -52,6 +54,7 @@ export async function POST(request: Request) {
     }
 
     const { email } = result.data;
+    const callbackUrl = getSafeCallbackUrl(result.data.callbackUrl);
 
     const emailConfig = validateEmailConfig({ requireBaseUrl: true });
 
@@ -101,7 +104,7 @@ export async function POST(request: Request) {
 
     // Criar URL do magic link
     const baseUrl = getAppBaseUrl();
-    const magicLinkUrl = `${baseUrl}/api/auth/callback/email?token=${magicLinkToken}&email=${encodeURIComponent(email)}`;
+    const magicLinkUrl = `${baseUrl}/api/auth/callback/email?token=${magicLinkToken}&email=${encodeURIComponent(email)}&callbackUrl=${encodeURIComponent(callbackUrl)}`;
 
     // Enviar email com código e magic link
     try {
