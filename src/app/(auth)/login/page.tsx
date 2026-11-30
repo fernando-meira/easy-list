@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { OTPInput } from '@/components/otp-input';
+import { getSafeCallbackUrl } from '@/lib/redirect';
 import { LoadingSpinner } from '@/components/loading-spinner';
 
 const emailSchema = z.object({
@@ -68,15 +69,16 @@ export default function LoginPage() {
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawCallback = searchParams.get('callbackUrl') ?? '/';
-  const callbackUrl = rawCallback.startsWith('/') ? rawCallback : '/';
+  const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [currentEmail, setCurrentEmail] = useState('');
   const [showCodeForm, setShowCodeForm] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(600);
 
-  useAuth(false);
+  // Sem o callbackUrl, a sessão recém-criada disputava com o router.push do login
+  // e mandava para a home, descartando o convite (/share/<token>).
+  useAuth(false, callbackUrl);
 
   useEffect(() => {
     if (!showCodeForm) return;
@@ -131,7 +133,7 @@ function LoginPageContent() {
       const response = await fetch('/api/auth/send-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.email }),
+        body: JSON.stringify({ callbackUrl, email: data.email }),
       });
 
       if (!response.ok) {
@@ -160,7 +162,7 @@ function LoginPageContent() {
       const response = await fetch('/api/auth/send-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: currentEmail }),
+        body: JSON.stringify({ callbackUrl, email: currentEmail }),
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));

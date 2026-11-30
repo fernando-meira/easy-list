@@ -2,6 +2,7 @@ import { encode } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
 
 import { authSecret } from '@/lib/auth-secret';
+import { getSafeCallbackUrl } from '@/lib/redirect';
 import { upsertAuthUserByEmail } from '@/lib/firestore-auth-users';
 import {
   isVerificationRecordUsable,
@@ -52,7 +53,8 @@ export async function GET(request: Request) {
       maxAge: sessionMaxAge,
     });
 
-    const response = NextResponse.redirect(new URL('/', request.url));
+    const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));
+    const response = NextResponse.redirect(new URL(callbackUrl, request.url));
 
     response.cookies.set(getSessionCookieName(), sessionToken, {
       maxAge: sessionMaxAge,
